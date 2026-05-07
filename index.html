@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大乱闘ぶっ飛ばし兄弟たち</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #1a202c;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 1200px;
+            height: 800px;
+            flex-shrink: 0;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            border-radius: 8px;
+            overflow: hidden;
+            background: linear-gradient(to bottom, #4299e1, #2b6cb0);
+        }
+        canvas {
+            display: block;
+        }
+        #ui-layer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+        .player-ui {
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 2px solid rgba(255,255,255,0.2);
+            width: 250px;
+        }
+        .damage {
+            font-size: 3rem;
+            font-weight: bold;
+            line-height: 1;
+            text-shadow: 2px 2px 0 #000;
+        }
+        .stocks {
+            display: flex;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        .stock-icon {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+        }
+        #p1-ui { border-bottom: 4px solid #63b3ed; }
+        #p2-ui { border-bottom: 4px solid #fc8181; }
+        
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .hidden { display: none !important; }
+        
+        .controls-info {
+            margin-top: 15px;
+            font-size: 0.8rem;
+            color: #cbd5e0;
+            text-align: center;
+            background: rgba(0,0,0,0.5);
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        .char-card {
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 140px;
+        }
+        
+        .cpu-btn {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas" width="1200" height="800"></canvas>
+    
+    <div id="ui-layer">
+        <div id="p1-ui" class="player-ui">
+            <div class="text-gray-300 font-bold">PLAYER 1</div>
+            <div id="p1-damage" class="damage text-white">0%</div>
+            <div id="p1-stocks" class="stocks"></div>
+        </div>
+        <div id="p2-ui" class="player-ui text-right flex flex-col items-end">
+            <div class="text-gray-300 font-bold">CPU</div>
+            <div id="p2-damage" class="damage text-white">0%</div>
+            <div id="p2-stocks" class="stocks justify-end"></div>
+        </div>
+    </div>
+
+    <div id="overlay">
+        <h1 id="title-text" class="text-5xl md:text-6xl font-bold mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-red-500">大乱闘ぶっ飛ばし兄弟たち</h1>
+        <p id="subtitle-text" class="text-lg mb-6 text-gray-300">ブラウザ大乱闘</p>
+        
+        <div id="char-select" class="flex flex-wrap justify-center gap-3 mb-6 max-w-5xl">
+            <button onclick="selectChar('striker', event)" class="char-card p-3 border-2 border-yellow-400 scale-105 bg-blue-900 rounded-lg text-center hover:scale-105">
+                <div class="w-10 h-14 bg-blue-400 mx-auto mb-2"></div>
+                <p class="font-bold text-white text-sm">Striker</p>
+                <p class="text-[10px] text-gray-300">ダッシュ斬り</p>
+            </button>
+            <button onclick="selectChar('guardian', event)" class="char-card p-3 border-2 border-gray-500 bg-green-900 rounded-lg text-center hover:scale-105">
+                <div class="w-12 h-16 bg-green-500 mx-auto mb-2"></div>
+                <p class="font-bold text-white text-sm">Guardian</p>
+                <p class="text-[10px] text-gray-300">パワー・衝撃波</p>
+            </button>
+            <button onclick="selectChar('assassin', event)" class="char-card p-3 border-2 border-gray-500 bg-purple-900 rounded-lg text-center hover:scale-105">
+                <div class="w-8 h-12 bg-purple-400 mx-auto mb-2"></div>
+                <p class="font-bold text-white text-sm">Assassin</p>
+                <p class="text-[10px] text-gray-300">スピード・ワープ</p>
+            </button>
+            <button onclick="selectChar('mage', event)" class="char-card p-3 border-2 border-gray-500 bg-pink-900 rounded-lg text-center hover:scale-105">
+                <div class="w-8 h-14 bg-pink-400 mx-auto mb-2 rounded-full"></div>
+                <p class="font-bold text-white text-sm">Mage</p>
+                <p class="text-[10px] text-gray-300">遠距離・魔法弾</p>
+            </button>
+            <button onclick="selectChar('titan', event)" class="char-card p-3 border-2 border-gray-500 bg-gray-800 rounded-lg text-center hover:scale-105">
+                <div class="w-14 h-16 bg-gray-500 mx-auto mb-2"></div>
+                <p class="font-bold text-white text-sm">Titan</p>
+                <p class="text-[10px] text-gray-300">超重量・一撃必殺</p>
+            </button>
+        </div>
+
+        <div id="cpu-level-select" class="flex gap-4 mb-6 items-center bg-gray-900 bg-opacity-50 p-3 rounded-lg">
+            <span class="text-white font-bold mr-2 text-lg">CPU Level:</span>
+            <button onclick="selectCpuLevel('easy', event)" class="cpu-btn px-4 py-2 border-2 border-gray-500 bg-blue-800 rounded text-white font-bold hover:scale-105">Easy</button>
+            <button onclick="selectCpuLevel('normal', event)" class="cpu-btn px-4 py-2 border-2 border-yellow-400 scale-105 bg-yellow-600 rounded text-white font-bold hover:scale-105">Normal</button>
+            <button onclick="selectCpuLevel('hard', event)" class="cpu-btn px-4 py-2 border-2 border-gray-500 bg-red-800 rounded text-white font-bold hover:scale-105">Hard</button>
+            <button onclick="selectCpuLevel('veryhard', event)" class="cpu-btn px-4 py-2 border-2 border-gray-500 bg-purple-800 rounded text-white font-bold hover:scale-105">Very Hard</button>
+        </div>
+
+        <button id="start-btn" class="px-8 py-3 bg-white text-black font-bold rounded hover:bg-gray-200 transition text-xl shadow-lg">
+            バトル開始！
+        </button>
+
+        <div class="controls-info mt-4">
+            <p class="font-bold text-white border-b border-gray-600 mb-1 pb-1">操作方法 (Player 1)</p>
+            <p>【A】 / 【D】 : 左右移動 ｜ 【W】 : ジャンプ (2段可)</p>
+            <p>【S】 : ガード ｜ 【スペース】 : 通常攻撃</p>
+            <p class="mt-1">【Shift】 : <span class="text-yellow-400 font-bold">専用必殺技</span></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // UI Elements
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+    const titleText = document.getElementById('title-text');
+    const subtitleText = document.getElementById('subtitle-text');
+    const charSelectDiv = document.getElementById('char-select');
+    const cpuLevelSelectDiv = document.getElementById('cpu-level-select');
+    const p1DamageEl = document.getElementById('p1-damage');
+    const p2DamageEl = document.getElementById('p2-damage');
+    const p1StocksEl = document.getElementById('p1-stocks');
+    const p2StocksEl = document.getElementById('p2-stocks');
+
+    function resizeGame() {
+        const container = document.getElementById('game-container');
+        const bw = document.body.clientWidth;
+        const bh = document.body.clientHeight;
+        const scale = Math.min(bw / 1200, bh / 800); 
+        
+        container.style.transform = `scale(${scale})`;
+        container.style.transformOrigin = 'center center';
+    }
+    window.addEventListener('resize', resizeGame);
+    setTimeout(resizeGame, 100);
+
+    let selectedCpuLevel = 'normal';
+    window.selectCpuLevel = function(level, event) {
+        selectedCpuLevel = level;
+        document.querySelectorAll('.cpu-btn').forEach(el => {
+            el.classList.remove('border-yellow-400', 'scale-105');
+            el.classList.add('border-gray-500');
+        });
+        event.currentTarget.classList.remove('border-gray-500');
+        event.currentTarget.classList.add('border-yellow-400', 'scale-105');
+    }
+
+    let selectedType = 'striker';
+    window.selectChar = function(type, event) {
+        selectedType = type;
+        document.querySelectorAll('.char-card').forEach(el => {
+            el.classList.remove('border-yellow-400', 'scale-105');
+            el.classList.add('border-gray-500');
+        });
+        event.currentTarget.classList.remove('border-gray-500');
+        event.currentTarget.classList.add('border-yellow-400', 'scale-105');
+    }
+
+    // --- GAME LOGIC ---
+    const GRAVITY = 0.6;
+    const FRICTION = 0.8;
+    const AIR_RESISTANCE = 0.95;
+    const JUMP_FORCE = -12;
+    const BASE_MOVE_SPEED = 1.5;
+    const MAX_SPEED = 7;
+    const MAX_FALL_SPEED = 15;
+    const BLAST_ZONE_OFFSET = 150;
+
+    const keys = { a: false, d: false, w: false, s: false, space: false, shift: false };
+
+    window.addEventListener('keydown', (e) => {
+        if(e.code === 'KeyA') keys.a = true;
+        if(e.code === 'KeyD') keys.d = true;
+        if(e.code === 'KeyW') keys.w = true;
+        if(e.code === 'KeyS') keys.s = true;
+        if(e.code === 'Space') keys.space = true;
+        if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if(e.code === 'KeyA') keys.a = false;
+        if(e.code === 'KeyD') keys.d = false;
+        if(e.code === 'KeyW') keys.w = false;
+        if(e.code === 'KeyS') keys.s = false;
+        if(e.code === 'Space') keys.space = false;
+        if(e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false;
+    });
+
+    const platforms = [
+        { x: 200, y: 600, w: 800, h: 20, isSolid: true },
+        { x: 350, y: 450, w: 150, h: 10, isSolid: false },
+        { x: 700, y: 450, w: 150, h: 10, isSolid: false },
+        { x: 525, y: 300, w: 150, h: 10, isSolid: false }
+    ];
+
+    class Particle {
+        constructor(x, y, color) {
+            this.x = x; this.y = y;
+            this.vx = (Math.random() - 0.5) * 10;
+            this.vy = (Math.random() - 0.5) * 10;
+            this.life = 1.0;
+            this.color = color;
+            this.size = Math.random() * 5 + 2;
+        }
+        update() {
+            this.x += this.vx; this.y += this.vy;
+            this.life -= 0.05;
+        }
+        draw(ctx) {
+            ctx.globalAlpha = this.life;
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x, this.y, this.size, this.size);
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    let particles = [];
+    function spawnHitParticles(x, y, color = '#fbbf24') {
+        for(let i=0; i<15; i++) {
+            particles.push(new Particle(x, y, color));
+        }
+    }
+
+    class Projectile {
+        constructor(x, y, vx, vy, color, damage, knockback, owner) {
+            this.x = x; this.y = y; this.w = 120; this.h = 120; 
+            this.vx = vx; this.vy = vy;
+            this.color = color;
+            this.damage = damage;
+            this.knockback = knockback;
+            this.owner = owner;
+            this.active = true;
+        }
+        update(opponent) {
+            this.x += this.vx;
+            this.y += this.vy;
+            
+            if (this.x < -200 || this.x > canvas.width + 200) this.active = false;
+
+            if (this.active &&
+                this.x < opponent.x + opponent.w &&
+                this.x + this.w > opponent.x &&
+                this.y < opponent.y + opponent.h &&
+                this.y + this.h > opponent.y &&
+                opponent.invincibleTimer <= 0) {
+                
+                if (opponent.isShielding) {
+                    opponent.shieldHealth -= this.damage * 2; 
+                    opponent.vx = this.vx > 0 ? 5 : -5;
+                    if (opponent.shieldHealth <= 0) opponent.breakShield();
+                    spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#63b3ed');
+                } else {
+                    opponent.applyDamage(this.damage, this.knockback, 0.15, this.owner.x);
+                    spawnHitParticles(this.x + this.w/2, this.y + this.h/2, this.color);
+                }
+                this.active = false;
+            }
+        }
+        draw(ctx) {
+            if (!this.active) return;
+            ctx.fillStyle = this.color;
+            ctx.beginPath();
+            ctx.arc(this.x + this.w/2, this.y + this.h/2, this.w/2, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.beginPath();
+            ctx.arc(this.x + this.w/2, this.y + this.h/2, this.w/4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    let projectiles = [];
+
+    class Fighter {
+        constructor(x, y, type, isCPU = false, cpuLevel = 'normal') {
+            this.startX = x;
+            this.startY = y;
+            this.x = x;
+            this.y = y;
+            this.type = type;
+            this.isCPU = isCPU;
+            this.cpuLevel = cpuLevel;
+            
+            this.vx = 0; this.vy = 0;
+            this.stocks = 3;
+            this.damage = 0;
+            this.jumps = 2;
+            this.grounded = false;
+            this.facingRight = true;
+            
+            this.isAttacking = false;
+            this.attackTimer = 0;
+            this.attackCooldown = 0;
+            this.hitbox = null; 
+            
+            this.stunTimer = 0;
+            this.invincibleTimer = 0;
+            this.jumpCooldown = 0;
+
+            this.maxShield = 100;
+            this.shieldHealth = this.maxShield;
+            this.isShielding = false;
+            this.shieldBreakTimer = 0;
+
+            this.specialCooldown = 0;
+            this.isSpecialActive = false;
+            this.specialTimer = 0;
+            this.specialChargeTimer = 0; // チャージ（停止）用タイマー
+
+            this.initStats();
+        }
+
+        initStats() {
+            this.gravityMulti = 1.0;
+            this.maxFallSpeedMulti = 1.0;
+            switch(this.type) {
+                case 'striker':
+                    this.w = 40; this.h = 60; this.color = '#4299e1';
+                    this.speedMulti = 1.0; this.weight = 1.0; 
+                    this.baseDamage = 13;
+                    break;
+                case 'guardian':
+                    this.w = 55; this.h = 75; this.color = '#48bb78';
+                    this.speedMulti = 0.7; this.weight = 1.5; 
+                    this.baseDamage = 17;
+                    break; 
+                case 'assassin':
+                    this.w = 35; this.h = 50; this.color = '#9f7aea';
+                    this.speedMulti = 1.3; this.weight = 0.7; 
+                    this.baseDamage = 10;
+                    break; 
+                case 'mage':
+                    this.w = 35; this.h = 60; this.color = '#ed64a6'; 
+                    this.speedMulti = 0.9; this.weight = 0.8; 
+                    this.baseDamage = 9;
+                    break; 
+                case 'titan':
+                    this.w = 70; this.h = 90; this.color = '#718096'; 
+                    this.speedMulti = 0.45; this.weight = 2.5; 
+                    this.gravityMulti = 1.07; 
+                    this.maxFallSpeedMulti = 1.07;
+                    this.baseDamage = 19;
+                    break; 
+            }
+        }
+
+        respawn() {
+            this.stocks--;
+            if (this.stocks > 0) {
+                this.x = 600 - (this.w / 2); 
+                this.y = 50;                 
+                this.vx = 0; this.vy = 0;
+                this.damage = 0;
+                this.stunTimer = 0;
+                this.invincibleTimer = 120;
+                this.shieldHealth = this.maxShield;
+                this.shieldBreakTimer = 0;
+                this.isShielding = false;
+                this.isSpecialActive = false;
+                this.specialChargeTimer = 0;
+            }
+        }
+
+        applyDamage(amount, knockbackBase, knockbackScaling, attackerX) {
+            this.damage += amount;
+            const totalKnockback = (knockbackBase + (this.damage * knockbackScaling)) / this.weight;
+            const dirX = this.x > attackerX ? 1 : -1;
+            
+            this.vx = dirX * totalKnockback;
+            this.vy = -totalKnockback * 0.8;
+            this.stunTimer = Math.floor(totalKnockback * 2);
+            
+            spawnHitParticles(this.x + this.w/2, this.y + this.h/2);
+        }
+
+        breakShield() {
+            this.isShielding = false;
+            this.shieldBreakTimer = 180;
+            this.shieldHealth = this.maxShield * 0.3;
+            this.vy = -8;
+            this.vx = 0;
+            spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#ffffff');
+        }
+
+        update(opponent) {
+            if (this.attackCooldown > 0) this.attackCooldown--;
+            if (this.stunTimer > 0) this.stunTimer--;
+            if (this.invincibleTimer > 0) this.invincibleTimer--;
+            if (this.specialCooldown > 0) this.specialCooldown--;
+
+            if (this.shieldBreakTimer > 0) {
+                this.shieldBreakTimer--;
+                this.stunTimer = 2;
+                this.isShielding = false;
+            } else if (this.stunTimer <= 0 && this.grounded && !this.isSpecialActive) {
+                if (!this.isShielding && this.shieldHealth < this.maxShield) {
+                    this.shieldHealth += 0.3;
+                    if (this.shieldHealth > this.maxShield) this.shieldHealth = this.maxShield;
+                }
+            }
+
+            if (this.isCPU && this.stunTimer <= 0 && !this.isSpecialActive) {
+                this.updateAI(opponent);
+            }
+
+            if (!this.isCPU && this.stunTimer <= 0 && !this.isSpecialActive) {
+                if (keys.s && this.grounded && !this.isAttacking && this.shieldHealth > 0) {
+                    this.isShielding = true;
+                    this.vx = 0;
+                    this.shieldHealth -= 0.3;
+                    if (this.shieldHealth <= 0) this.breakShield();
+                } else {
+                    this.isShielding = false;
+                }
+
+                if (!this.isShielding) {
+                    const moveSpeed = BASE_MOVE_SPEED * this.speedMulti;
+                    if (keys.a) { this.vx -= moveSpeed; this.facingRight = false; }
+                    if (keys.d) { this.vx += moveSpeed; this.facingRight = true; }
+                    
+                    if (keys.w && this.jumps > 0 && this.jumpCooldown <= 0) {
+                        this.vy = JUMP_FORCE;
+                        this.jumps--;
+                        this.grounded = false;
+                        this.jumpCooldown = 15;
+                    }
+                    
+                    if (keys.space && !this.isAttacking && this.attackCooldown <= 0) {
+                        this.startAttack();
+                    }
+
+                    if (keys.shift && this.specialCooldown <= 0 && !this.isAttacking) {
+                        this.useSpecial(opponent);
+                    }
+                }
+            }
+            
+            if (this.jumpCooldown > 0) this.jumpCooldown--;
+
+            // Physics
+            if (this.isSpecialActive && (this.type === 'striker' || this.specialChargeTimer > 0)) {
+                this.vy = 0; 
+                if (this.specialChargeTimer > 0) this.vx = 0; // その場停止
+            } else {
+                this.vy += GRAVITY * this.gravityMulti;
+                const maxFall = MAX_FALL_SPEED * this.maxFallSpeedMulti;
+                if (this.vy > maxFall) this.vy = maxFall;
+            }
+            
+            if (this.stunTimer <= 0 && !this.isSpecialActive) {
+                if (this.vx > MAX_SPEED) this.vx = MAX_SPEED;
+                if (this.vx < -MAX_SPEED) this.vx = -MAX_SPEED;
+            }
+
+            if (!this.isSpecialActive) {
+                if (this.grounded) this.vx *= FRICTION;
+                else this.vx *= AIR_RESISTANCE;
+            }
+
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // 通常攻撃
+            if (this.isAttacking) {
+                this.attackTimer++;
+                
+                let startFrame = this.type === 'titan' ? 35 : 5;
+                let endFrame = this.type === 'titan' ? 45 : 15;
+                let finishFrame = this.type === 'titan' ? 50 : 20;
+
+                if (this.attackTimer > startFrame && this.attackTimer < endFrame) {
+                    let hitW = 40;
+                    let hitH = 40;
+                    if (this.type === 'titan') {
+                        hitW = 70; 
+                        hitH = 70;
+                    }
+                    const hx = this.facingRight ? this.x + this.w : this.x - hitW;
+                    this.hitbox = { x: hx, y: this.y + 10, w: hitW, h: hitH };
+                    
+                    if (this.checkHit(opponent) && opponent.invincibleTimer <= 0) {
+                        if (opponent.isShielding) {
+                            opponent.shieldHealth -= 25;
+                            opponent.vx = this.facingRight ? 4 : -4;
+                            spawnHitParticles(opponent.x + opponent.w/2, opponent.y + opponent.h/2, '#63b3ed');
+                            if (opponent.shieldHealth <= 0) opponent.breakShield();
+                            this.hitbox = null;
+                            this.isAttacking = false;
+                            this.attackCooldown = this.type === 'titan' ? 30 : 15;
+                        } else {
+                            // キャラ毎の baseDamage を適用
+                            opponent.applyDamage(this.baseDamage, 8, 0.15, this.x);
+                            this.hitbox = null; 
+                            this.isAttacking = false; 
+                            this.attackCooldown = this.type === 'titan' ? 40 : 20;
+                        }
+                    }
+                } else {
+                    this.hitbox = null;
+                }
+                if (this.attackTimer >= finishFrame) this.isAttacking = false;
+            }
+
+            // キャラクター固有の必殺技処理
+            if (this.isSpecialActive) {
+                if (this.specialChargeTimer > 0) {
+                    this.specialChargeTimer--;
+                    if (this.specialChargeTimer <= 0) {
+                        if (this.type === 'assassin') {
+                            spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#9f7aea'); 
+                            const backSide = opponent.facingRight ? opponent.x - this.w - 10 : opponent.x + opponent.w + 10;
+                            this.x = backSide;
+                            this.y = opponent.y;
+                            this.vy = 0;
+                            this.facingRight = opponent.facingRight; 
+                            
+                            spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#9f7aea'); 
+                            this.startAttack(); 
+                            this.specialTimer = 10;
+                        }
+                        else if (this.type === 'mage') {
+                            this.specialTimer = 10;
+                            const pVx = this.facingRight ? 12 : -12;
+                            const pX = this.facingRight ? this.x + this.w : this.x - 120; 
+                            // 魔法弾のダメージを18から30に変更
+                            projectiles.push(new Projectile(pX, this.y - 30, pVx, 0, '#ed64a6', 30, 10, this));
+                            spawnHitParticles(pX + 60, this.y + 30, '#ed64a6');
+                            this.vx = this.facingRight ? -2 : 2; 
+                        }
+                    }
+                } else {
+                    this.specialTimer--;
+                    
+                    if (this.type === 'striker') {
+                        this.vx = this.facingRight ? 15 : -15;
+                        const hx = this.facingRight ? this.x + this.w : this.x - 30;
+                        this.hitbox = { x: hx, y: this.y, w: 40, h: this.h };
+                        
+                        if (this.checkHit(opponent) && opponent.invincibleTimer <= 0) {
+                            if (opponent.isShielding) {
+                                opponent.shieldHealth -= 40;
+                                opponent.vx = this.facingRight ? 8 : -8;
+                                if (opponent.shieldHealth <= 0) opponent.breakShield();
+                                this.vx = -this.vx * 0.5;
+                            } else {
+                                opponent.applyDamage(12, 12, 0.2, this.x);
+                            }
+                            this.isSpecialActive = false;
+                            this.hitbox = null;
+                        }
+                    } 
+                    else if (this.type === 'guardian') {
+                        if (this.specialTimer === 5) {
+                            spawnHitParticles(this.x + this.w/2, this.y + this.h, '#48bb78');
+                            const dist = Math.abs((this.x + this.w/2) - (opponent.x + opponent.w/2));
+                            if (dist < 200 && opponent.grounded && opponent.invincibleTimer <= 0) {
+                                if (opponent.isShielding) {
+                                    opponent.shieldHealth -= 60;
+                                    if (opponent.shieldHealth <= 0) opponent.breakShield();
+                                } else {
+                                    opponent.applyDamage(18, 15, 0.2, this.x);
+                                    opponent.vy = -15; 
+                                }
+                            }
+                        }
+                    }
+                    else if (this.type === 'titan') {
+                        if (this.specialTimer === 15) {
+                            this.vx = this.facingRight ? 15 : -15;
+                            spawnHitParticles(this.facingRight ? this.x + this.w + 30 : this.x - 30, this.y + 50, '#e53e3e');
+                        }
+                        if (this.specialTimer > 5 && this.specialTimer <= 15) {
+                            const hx = this.facingRight ? this.x + this.w : this.x - 60;
+                            this.hitbox = { x: hx, y: this.y + 20, w: 60, h: 60 };
+
+                            if (this.checkHit(opponent) && opponent.invincibleTimer <= 0) {
+                                if (opponent.isShielding) {
+                                    opponent.shieldHealth -= 100; 
+                                    opponent.vx = this.facingRight ? 15 : -15;
+                                    if (opponent.shieldHealth <= 0) opponent.breakShield();
+                                    this.hitbox = null;
+                                } else {
+                                    opponent.applyDamage(35, 30, 0.4, this.x); 
+                                    this.hitbox = null;
+                                }
+                            }
+                        } else {
+                            this.hitbox = null;
+                        }
+                    }
+
+                    if (this.specialTimer <= 0) {
+                        this.isSpecialActive = false;
+                        this.hitbox = null;
+                    }
+                }
+            }
+
+            // 地形との衝突判定
+            this.grounded = false;
+            for (let plat of platforms) {
+                if (plat.isSolid) {
+                    let overlapX = Math.min(this.x + this.w, plat.x + plat.w) - Math.max(this.x, plat.x);
+                    let overlapY = Math.min(this.y + this.h, plat.y + plat.h) - Math.max(this.y, plat.y);
+
+                    if (overlapX > 0 && overlapY > 0) {
+                        if (overlapX < overlapY) {
+                            if (this.x < plat.x) this.x = plat.x - this.w;
+                            else this.x = plat.x + plat.w;
+                            this.vx = 0;
+                        } else {
+                            if (this.y < plat.y) {
+                                this.y = plat.y - this.h;
+                                this.vy = 0;
+                                this.grounded = true;
+                                this.jumps = 2;
+                            } else {
+                                this.y = plat.y + plat.h;
+                                this.vy = 0; 
+                            }
+                        }
+                    }
+                } else {
+                    if (this.vy >= 0) {
+                        if (this.x < plat.x + plat.w &&
+                            this.x + this.w > plat.x &&
+                            this.y + this.h >= plat.y &&
+                            this.y + this.h <= plat.y + this.vy + 2) { 
+                            this.y = plat.y - this.h;
+                            this.vy = 0;
+                            this.grounded = true;
+                            this.jumps = 2;
+                        }
+                    }
+                }
+            }
+            
+            // 場外判定
+            if (this.x < -BLAST_ZONE_OFFSET || this.x > canvas.width + BLAST_ZONE_OFFSET || 
+                this.y > canvas.height + BLAST_ZONE_OFFSET) {
+                if(this.stocks > 0) this.respawn();
+            }
+        }
+
+        useSpecial(opponent) {
+            this.specialCooldown = 150;
+            this.isSpecialActive = true;
+
+            if (this.type === 'striker') {
+                this.specialTimer = 15;
+                spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#ffffff');
+            } 
+            else if (this.type === 'guardian') {
+                this.specialTimer = 30;
+                this.vx = 0; 
+            } 
+            else if (this.type === 'assassin') {
+                this.specialChargeTimer = 18; // 0.3秒停止
+            }
+            else if (this.type === 'mage') {
+                this.specialCooldown = 90; 
+                this.specialChargeTimer = 18; // 0.3秒停止
+            }
+            else if (this.type === 'titan') {
+                this.specialCooldown = 200;
+                this.specialTimer = 70; 
+                this.vx = 0; 
+                spawnHitParticles(this.x + this.w/2, this.y + this.h/2, '#e53e3e'); 
+            }
+        }
+
+        updateAI(opponent) {
+            const distX = opponent.x - this.x;
+            const distY = opponent.y - this.y;
+            this.isShielding = false;
+
+            let specialProb, guardProb, attackProb, jumpProb, reactDelay;
+            switch(this.cpuLevel) {
+                case 'easy':
+                    specialProb = 0.02; guardProb = 0.2; attackProb = 0.05; jumpProb = 0.02; reactDelay = true; break;
+                case 'normal':
+                    specialProb = 0.1; guardProb = 0.5; attackProb = 0.2; jumpProb = 0.08; reactDelay = false; break;
+                case 'hard':
+                    specialProb = 0.5; guardProb = 0.95; attackProb = 0.8; jumpProb = 0.2; reactDelay = false; break;
+                case 'veryhard':
+                    specialProb = 0.8; guardProb = 1.0; attackProb = 1.0; jumpProb = 0.4; reactDelay = false; break;
+                default:
+                    specialProb = 0.1; guardProb = 0.5; attackProb = 0.2; jumpProb = 0.08; reactDelay = false;
+            }
+
+            if (reactDelay && Math.random() < 0.3) return;
+
+            if (this.specialCooldown <= 0) {
+                if (this.type === 'mage') {
+                    if (Math.abs(distY) < 50 && Math.abs(distX) > 150 && Math.abs(distX) < 600) {
+                        if(Math.random() < specialProb) {
+                            this.facingRight = distX > 0;
+                            this.useSpecial(opponent);
+                            return;
+                        }
+                    }
+                } else {
+                    if (Math.abs(distX) < 150 && Math.abs(distY) < 50) {
+                        if(Math.random() < specialProb) {
+                            this.useSpecial(opponent);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            if (this.grounded && Math.abs(distX) < 70 && opponent.isAttacking && this.shieldHealth > 20) {
+                if (Math.random() < guardProb) {
+                    this.isShielding = true;
+                    this.vx = 0;
+                    this.shieldHealth -= 0.3;
+                    return; 
+                }
+            }
+
+            const moveSpeed = BASE_MOVE_SPEED * this.speedMulti;
+            
+            let moveDir = 0; 
+
+            if (this.type === 'mage') {
+                if (Math.abs(distX) < 200) {
+                    moveDir = distX > 0 ? -1 : 1;
+                } else if (Math.abs(distX) > 500) {
+                    moveDir = distX > 0 ? 1 : -1;
+                }
+            } else {
+                if (distX > 30) {
+                    moveDir = 1;
+                } else if (distX < -30) {
+                    moveDir = -1;
+                }
+            }
+
+            if (this.grounded && this.y > 550) { 
+                if (this.x < 220) moveDir = 1;      
+                if (this.x + this.w > 980) moveDir = -1; 
+            }
+
+            if (moveDir !== 0) {
+                this.vx += moveDir * moveSpeed * 0.5;
+                this.facingRight = moveDir > 0;
+            }
+
+            if (this.type === 'mage' && moveDir === 0) {
+                this.facingRight = distX > 0;
+            }
+            
+            let isFallingOff = false;
+            // 落ちそうになる判定を少し厳しく（早めに）して復帰力を向上
+            if ((this.x + this.w < 220 || this.x > 980) && this.y > 450) {
+                isFallingOff = true;
+            }
+
+            if ((distY < -50 && Math.random() < jumpProb) || (isFallingOff && this.jumps > 0)) {
+                if (this.jumps > 0 && (!this.jumpCooldown || this.jumpCooldown <= 0)) {
+                    this.vy = JUMP_FORCE;
+                    this.jumps--;
+                    this.grounded = false;
+                    this.jumpCooldown = 15; 
+                    
+                    if (this.x < 600) this.vx += BASE_MOVE_SPEED;
+                    else this.vx -= BASE_MOVE_SPEED;
+                }
+            }
+            if (this.jumpCooldown > 0) this.jumpCooldown--;
+            
+            if (Math.abs(distX) < 60 && Math.abs(distY) < 50 && !this.isAttacking && this.attackCooldown <= 0) {
+                if (Math.random() < attackProb) {
+                    this.startAttack();
+                }
+            }
+        }
+
+        startAttack() {
+            this.isAttacking = true;
+            this.attackTimer = 0;
+            this.attackCooldown = this.type === 'titan' ? 60 : 30; 
+        }
+
+        checkHit(opponent) {
+            if (!this.hitbox) return false;
+            return (this.hitbox.x < opponent.x + opponent.w &&
+                    this.hitbox.x + this.hitbox.w > opponent.x &&
+                    this.hitbox.y < opponent.y + opponent.h &&
+                    this.hitbox.y + this.hitbox.h > opponent.y);
+        }
+
+        draw(ctx) {
+            if (this.stocks <= 0) return;
+
+            if (this.invincibleTimer > 0 && Math.floor(Date.now() / 100) % 2 === 0) {
+                ctx.globalAlpha = 0.5;
+            }
+
+            if (this.isSpecialActive && this.type !== 'assassin' && this.type !== 'mage') {
+                ctx.strokeStyle = this.type === 'guardian' ? '#48bb78' : (this.type === 'titan' ? '#e53e3e' : '#4299e1');
+                ctx.lineWidth = 4;
+                ctx.strokeRect(this.x - 5, this.y - 5, this.w + 10, this.h + 10);
+            }
+
+            // assassinとmageのチャージ中エフェクト
+            if (this.specialChargeTimer > 0 && (this.type === 'assassin' || this.type === 'mage')) {
+                ctx.save();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = 'white';
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(this.x - 5, this.y - 5, this.w + 10, this.h + 10);
+                
+                if (Math.floor(Date.now() / 50) % 2 === 0) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                    ctx.fillRect(this.x, this.y, this.w, this.h);
+                }
+                ctx.restore();
+            }
+
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x, this.y, this.w, this.h);
+            
+            if (this.shieldBreakTimer > 0) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.fillRect(this.x + 10, this.y - 15, 20, 5);
+            }
+
+            ctx.fillStyle = 'white';
+            const eyeOffset = this.facingRight ? this.w/2 : 5;
+            ctx.fillRect(this.x + eyeOffset, this.y + 10, 15, 10);
+            ctx.fillStyle = 'black';
+            const pupilOffset = this.facingRight ? this.w/2 + 5 : 5;
+            ctx.fillRect(this.x + pupilOffset, this.y + 12, 5, 6);
+
+            if (this.stunTimer > 0) {
+                ctx.fillStyle = 'rgba(255, 255, 0, 0.5)';
+                ctx.fillRect(this.x, this.y, this.w, this.h);
+            }
+
+            if (this.hitbox) {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.fillRect(this.hitbox.x, this.hitbox.y, this.hitbox.w, this.hitbox.h);
+            }
+
+            if (this.specialCooldown > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.5)';
+                ctx.fillRect(this.x, this.y - 10, (this.specialCooldown/150) * this.w, 4);
+            }
+
+            if (this.isShielding) {
+                const shieldRatio = this.shieldHealth / this.maxShield;
+                const shieldRadius = 35 * shieldRatio + 20; 
+                const r = Math.floor(255 * (1 - shieldRatio));
+                const g = Math.floor(100 * shieldRatio);
+                const b = Math.floor(255 * shieldRatio);
+                
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.3)`;
+                ctx.beginPath();
+                ctx.arc(this.x + this.w/2, this.y + this.h/2, shieldRadius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.8)`;
+                ctx.lineWidth = 3;
+                ctx.stroke();
+            }
+
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    let p1, p2;
+    let gameState = 'menu';
+    let animationId;
+
+    function initGame() {
+        p1 = new Fighter(300, 300, selectedType, false);
+        const cpuTypes = ['striker', 'guardian', 'assassin', 'mage', 'titan']; 
+        p2 = new Fighter(860, 300, cpuTypes[Math.floor(Math.random()*5)], true, selectedCpuLevel);
+        
+        keys.w = keys.a = keys.d = keys.s = keys.space = keys.shift = false;
+        particles = [];
+        projectiles = []; 
+        
+        updateUI();
+        gameState = 'playing';
+        overlay.classList.add('hidden');
+        
+        if(animationId) cancelAnimationFrame(animationId);
+        gameLoop();
+    }
+
+    function updateUI() {
+        p1DamageEl.textContent = Math.floor(p1.damage) + '%';
+        p1DamageEl.style.color = getDamageColor(p1.damage);
+        
+        p2DamageEl.textContent = Math.floor(p2.damage) + '%';
+        p2DamageEl.style.color = getDamageColor(p2.damage);
+
+        p1StocksEl.innerHTML = '';
+        for(let i=0; i<p1.stocks; i++) {
+            let s = document.createElement('div');
+            s.className = 'stock-icon';
+            s.style.backgroundColor = p1.color;
+            p1StocksEl.appendChild(s);
+        }
+        
+        p2StocksEl.innerHTML = '';
+        for(let i=0; i<p2.stocks; i++) {
+            let s = document.createElement('div');
+            s.className = 'stock-icon';
+            s.style.backgroundColor = p2.color;
+            p2StocksEl.appendChild(s);
+        }
+    }
+
+    function getDamageColor(damage) {
+        if (damage < 50) return '#ffffff';
+        if (damage < 100) return '#fef08a';
+        if (damage < 150) return '#fb923c';
+        return '#ef4444';
+    }
+
+    function drawStage() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#4a5568';
+        for (let plat of platforms) {
+            ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+            ctx.fillStyle = '#a0aec0';
+            ctx.fillRect(plat.x, plat.y, plat.w, 3);
+            ctx.fillStyle = '#4a5568';
+        }
+    }
+
+    function checkWinCondition() {
+        if (p1.stocks <= 0 || p2.stocks <= 0) {
+            gameState = 'gameover';
+            overlay.classList.remove('hidden');
+            
+            if (p1.stocks <= 0 && p2.stocks <= 0) {
+                titleText.textContent = "DRAW";
+                titleText.className = "text-6xl font-bold mb-4 text-gray-400";
+            } else if (p1.stocks > 0) {
+                titleText.textContent = "PLAYER 1 WINS!";
+                titleText.className = "text-6xl font-bold mb-4 text-blue-400";
+            } else {
+                titleText.textContent = "CPU WINS!";
+                titleText.className = "text-6xl font-bold mb-4 text-red-400";
+            }
+            
+            subtitleText.textContent = "";
+            startBtn.textContent = "もう一度プレイ";
+        }
+    }
+
+    function gameLoop() {
+        if (gameState !== 'playing') return;
+
+        p1.update(p2);
+        p2.update(p1);
+        
+        for(let i=particles.length-1; i>=0; i--) {
+            particles[i].update();
+            if(particles[i].life <= 0) particles.splice(i, 1);
+        }
+
+        for(let i=projectiles.length-1; i>=0; i--) {
+            const opponent = projectiles[i].owner === p1 ? p2 : p1;
+            projectiles[i].update(opponent);
+            if(!projectiles[i].active) projectiles.splice(i, 1);
+        }
+
+        checkWinCondition();
+
+        drawStage();
+        p1.draw(ctx);
+        p2.draw(ctx);
+        
+        for(let p of particles) {
+            p.draw(ctx);
+        }
+
+        for(let proj of projectiles) {
+            proj.draw(ctx);
+        }
+
+        updateUI();
+
+        animationId = requestAnimationFrame(gameLoop);
+    }
+
+    drawStage();
+
+    // ★ここでスタートボタンのクリックイベントを設定しています★
+    startBtn.addEventListener('click', () => {
+        initGame();
+    });
+
+</script>
+</body>
+</html>
